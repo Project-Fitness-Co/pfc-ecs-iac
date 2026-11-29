@@ -601,13 +601,20 @@ resource "aws_ecs_service" "django_service" {
     ignore_changes = [desired_count, task_definition]
   }
 
-  desired_count                     = 2
-  health_check_grace_period_seconds = 60
+  desired_count = 2
+  # A new task needs ~75 s to answer health checks (migrations, then four
+  # gunicorn workers loading). With 60 s, ECS stopped new tasks just before
+  # they turned healthy, and the circuit breaker rolled deploys back
+  # (2026-11-29). 180 s gives room; a broken build still never turns healthy.
+  health_check_grace_period_seconds = 180
 
   # Deploys never drop below 2 healthy tasks, and a deploy whose tasks keep
-  # failing rolls back on its own. Applied live on 2026-11-26.
+  # failing rolls back on its own. Maximum 150% = 3 tasks: one new task at a
+  # time on the single spare host. With 200%, ECS tried to start a second new
+  # task that had nowhere to go, which the circuit breaker counted as a failed
+  # launch. Applied live on 2026-11-26, maximum and grace changed 2026-11-29.
   deployment_minimum_healthy_percent = 100
-  deployment_maximum_percent         = 200
+  deployment_maximum_percent         = 150
   deployment_circuit_breaker {
     enable   = true
     rollback = true
