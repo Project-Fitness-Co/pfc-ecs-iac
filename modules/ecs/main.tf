@@ -186,7 +186,9 @@ resource "aws_autoscaling_group" "ecs-autoscaling-group" {
 
   name                      = "${var.environment}-${var.project}-asg"
   max_size                  = 3
-  min_size                  = 2
+  # Must stay 3 while these hosts run the app: with a lower minimum, the
+  # scaling policy could remove a host that is running a task.
+  min_size                  = 3
   vpc_zone_identifier       = var.public_subnets_id
   health_check_type         = "EC2"
   protect_from_scale_in     = false
@@ -268,7 +270,7 @@ resource "aws_ecs_capacity_provider" "pfc-cas" {
 
 resource "aws_ecs_cluster_capacity_providers" "pfc-cas" {
   cluster_name       = aws_ecs_cluster.pfc-cluster.name
-  capacity_providers = [aws_ecs_capacity_provider.pfc-cas.name]
+  capacity_providers = [aws_ecs_capacity_provider.pfc-cas.name, aws_ecs_capacity_provider.app_hosts.name]
 }
 
 # EC2 IINSTANCES CONFIGURATION
@@ -323,7 +325,8 @@ data "aws_ami" "amazon_linux_2" {
 # Launch template for all EC2 instances in ECS cluster
 
 resource "aws_launch_template" "ecs-launch-template" {
-  name = "${var.environment}-${var.project}_ec2launchtemplate"
+  name        = "${var.environment}-${var.project}_ec2launchtemplate"
+  description = "v3 with detailed monitoring off (AWS cost phase 1, 2026-11-26)"
   # image_id = data.aws_ami.amazon_linux_2.id
   image_id      = "ami-0ec41e6b86e7e8b9d"
   instance_type = "t3.medium"
