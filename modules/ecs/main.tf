@@ -184,8 +184,8 @@ resource "aws_security_group" "ec2" {
 
 resource "aws_autoscaling_group" "ecs-autoscaling-group" {
 
-  name                      = "${var.environment}-${var.project}-asg"
-  max_size                  = 3
+  name     = "${var.environment}-${var.project}-asg"
+  max_size = 3
   # Must stay 3 while these hosts run the app: with a lower minimum, the
   # scaling policy could remove a host that is running a task.
   min_size                  = 3
@@ -585,7 +585,14 @@ resource "aws_ecs_service" "django_service" {
   name            = "${var.environment}-${var.project}-django-service"
   cluster         = aws_ecs_cluster.pfc-cluster.id
   task_definition = aws_ecs_task_definition.django_task.arn
-  launch_type     = "EC2"
+
+  # ECS adds a host when a deploy needs room and removes it afterwards.
+  # Live since 2026-12-16.
+  capacity_provider_strategy {
+    capacity_provider = aws_ecs_capacity_provider.app_hosts.name
+    weight            = 1
+    base              = 0
+  }
 
   network_configuration {
     subnets         = var.private_subnet_ids
@@ -608,7 +615,8 @@ resource "aws_ecs_service" "django_service" {
   # would move the live service back to the revision Terraform last created
   # (revision 41 as of 2026-11-26, live is 123 and newer).
   lifecycle {
-    ignore_changes = [desired_count, task_definition]
+    ignore_changes  = [desired_count, task_definition]
+    prevent_destroy = true
   }
 
   desired_count = 2
@@ -620,7 +628,7 @@ resource "aws_ecs_service" "django_service" {
 
   # Deploys never drop below 2 healthy tasks, and a deploy whose tasks keep
   # failing rolls back on its own. Maximum 150% = 3 tasks: one new task at a
-  # time on the single spare host. With 200%, ECS tried to start a second new
+  # time, on a host ECS adds for the deploy. With 200%, ECS tried to start a second new
   # task that had nowhere to go, which the circuit breaker counted as a failed
   # launch. Applied live on 2026-11-26, maximum and grace changed 2026-11-29.
   deployment_minimum_healthy_percent = 100
