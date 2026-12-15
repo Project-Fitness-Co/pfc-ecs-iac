@@ -241,6 +241,13 @@ resource "aws_autoscaling_group" "ecs-autoscaling-group" {
     value               = var.project
     propagate_at_launch = true
   }
+  # ECS may only manage scaling on groups with this tag. Without it the
+  # cluster's capacity providers stay in UPDATE_FAILED, the new one included.
+  tag {
+    key                 = "AmazonECSManaged"
+    value               = "true"
+    propagate_at_launch = false
+  }
   depends_on = [aws_ecs_cluster.pfc-cluster]
 }
 
