@@ -96,5 +96,5 @@ variable "redis_port" {
 
 variable "redis_instance_class" {
   description = "The redis instance type"
-  default     = "cache.t3.small"
+  default     = "cache.t4g.micro"
 }
