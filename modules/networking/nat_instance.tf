@@ -1,5 +1,6 @@
 # NAT instance to replace the NAT gateway (main.tf), about $37 a month cheaper.
-# Built beside it: no route points here yet.
+# Carries all outbound traffic since 2026-12-17. The gateway stays for a quick
+# way back until it is deleted.
 # Plan: pfc-api docs/infra/AWS_COST_EXECUTION_PLAN.md, step 2.
 #
 # Private subnets route to the fixed network interface below. When the instance
