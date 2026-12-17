@@ -1,6 +1,6 @@
-# NAT instance to replace the NAT gateway (main.tf), about $37 a month cheaper.
-# Carries all outbound traffic since 2026-12-17. The gateway stays for a quick
-# way back until it is deleted.
+# NAT instance: all outbound traffic since 2026-12-17. Replaced the NAT gateway,
+# deleted 2026-12-18, about $37 a month cheaper. At boot it takes the fixed
+# outbound IP (aws_eip.nat_gateway_eip in main.tf).
 # Plan: pfc-api docs/infra/AWS_COST_EXECUTION_PLAN.md, step 2.
 #
 # Private subnets route to the fixed network interface below. When the instance
@@ -77,12 +77,19 @@ resource "aws_iam_role_policy" "nat_instance" {
 
   policy = jsonencode({
     Version = "2012-10-17"
-    Statement = [{
-      Effect    = "Allow"
-      Action    = ["ec2:AttachNetworkInterface", "ec2:ModifyNetworkInterfaceAttribute"]
-      Resource  = "*"
-      Condition = { StringEquals = { "ec2:ResourceTag/Name" = local.nat_name } }
-    }]
+    Statement = [
+      {
+        Effect    = "Allow"
+        Action    = ["ec2:AttachNetworkInterface", "ec2:ModifyNetworkInterfaceAttribute", "ec2:AssociateAddress"]
+        Resource  = "*"
+        Condition = { StringEquals = { "ec2:ResourceTag/Name" = local.nat_name } }
+      },
+      {
+        Effect   = "Allow"
+        Action   = "ec2:AssociateAddress"
+        Resource = "arn:aws:ec2:*:*:elastic-ip/${aws_eip.nat_gateway_eip.id}"
+      },
+    ]
   })
 }
 
@@ -98,6 +105,7 @@ resource "aws_launch_template" "nat_instance" {
   user_data = base64encode(<<-EOT
     #!/bin/bash
     echo eni_id=${aws_network_interface.nat_instance.id} >> /etc/fck-nat.conf
+    echo eip_id=${aws_eip.nat_gateway_eip.id} >> /etc/fck-nat.conf
     systemctl restart fck-nat
   EOT
   )
