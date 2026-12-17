@@ -16,29 +16,20 @@ resource "aws_subnet" "private" {
   }
 }
 
-# Elastic IP for NAT Gateway
+# Our fixed outbound IP, 43.205.19.225. Partners may allowlist it: never release it.
+# The NAT instance (nat_instance.tf) attaches it at boot. Named for the old gateway.
 resource "aws_eip" "nat_gateway_eip" {
   domain = "vpc"
+
+  lifecycle {
+    prevent_destroy = true
+  }
 
   tags = {
     Name        = "${var.environment}-${var.project}-nat-eip"
     Environment = var.environment
     Project     = var.project
   }
-}
-
-# NAT Gateway (placed in first public subnet)
-resource "aws_nat_gateway" "main" {
-  allocation_id = aws_eip.nat_gateway_eip.id
-  subnet_id     = var.public_subnets_id[0]
-
-  tags = {
-    Name        = "${var.environment}-${var.project}-nat-gateway"
-    Environment = var.environment
-    Project     = var.project
-  }
-
-  depends_on = [aws_eip.nat_gateway_eip]
 }
 
 # Private route table
