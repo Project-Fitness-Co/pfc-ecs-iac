@@ -184,16 +184,16 @@ resource "aws_security_group" "ec2" {
 
 resource "aws_autoscaling_group" "ecs-autoscaling-group" {
 
-  name     = "${var.environment}-${var.project}-asg"
-  max_size = 3
-  # Must stay 3 while these hosts run the app: with a lower minimum, the
-  # scaling policy could remove a host that is running a task.
-  min_size                  = 3
+  name = "${var.environment}-${var.project}-asg"
+  # Old Intel hosts, unused since 2026-12-16 (the app runs on app_hosts.tf).
+  # Kept at 0 so they can come back by raising these to 3; delete after 2026-12-28.
+  max_size                  = 0
+  min_size                  = 0
   vpc_zone_identifier       = var.public_subnets_id
   health_check_type         = "EC2"
   protect_from_scale_in     = false
   health_check_grace_period = 90
-  desired_capacity          = 3
+  desired_capacity          = 0
   termination_policies      = ["OldestLaunchConfiguration"]
 
   enabled_metrics = [
